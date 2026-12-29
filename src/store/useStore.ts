@@ -13,6 +13,7 @@ import ShoppingBasketOutlined from '@mui/icons-material/ShoppingBasketOutlined'
 import SportsEsportsOutlined from '@mui/icons-material/SportsEsportsOutlined'
 import VolunteerActivismOutlined from '@mui/icons-material/VolunteerActivismOutlined'
 import WeekendOutlined from '@mui/icons-material/WeekendOutlined'
+import { googleLogout } from '@react-oauth/google'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -123,7 +124,7 @@ interface StoreState {
   logoutOpen: boolean
   period: { year: number; month: number }
   signIn: (email: string, password: string) => boolean
-  signInGoogle: () => void
+  signInGoogle: (name: string, email: string) => void
   signUp: (account: Account) => boolean
   openLogOut: () => void
   closeLogOut: () => void
@@ -161,7 +162,7 @@ export const useStore = create<StoreState>()(
       signIn: (email, password) => {
         const cleanEmail = email.trim().toLowerCase()
         const found = get().accounts.find(
-          (acc) => acc.email === cleanEmail && acc.password === password,
+          (acc) => acc.email === cleanEmail && acc.password !== '' && acc.password === password,
         )
         if (!found) return false
         set({
@@ -173,8 +174,33 @@ export const useStore = create<StoreState>()(
         return true
       },
 
-      signInGoogle: () =>
-        set({ user: 'User Name', currentEmail: null, balance: 0, transactions: [] }),
+      signInGoogle: (name, email) => {
+        const cleanEmail = email.trim().toLowerCase()
+        const found = get().accounts.find((acc) => acc.email === cleanEmail)
+        if (found) {
+          set({
+            user: found.name,
+            currentEmail: found.email,
+            balance: found.balance ?? 0,
+            transactions: found.transactions ?? [],
+          })
+          return
+        }
+        const newAccount: Account = {
+          name: name.trim(),
+          email: cleanEmail,
+          password: '',
+          balance: 0,
+          transactions: [],
+        }
+        set((state) => ({
+          user: newAccount.name,
+          currentEmail: newAccount.email,
+          accounts: [...state.accounts, newAccount],
+          balance: 0,
+          transactions: [],
+        }))
+      },
 
       signUp: (account) => {
         const cleanEmail = account.email.trim().toLowerCase()
@@ -198,8 +224,10 @@ export const useStore = create<StoreState>()(
 
       openLogOut: () => set({ logoutOpen: true }),
       closeLogOut: () => set({ logoutOpen: false }),
-      logOut: () =>
-        set({ user: null, currentEmail: null, balance: 0, transactions: [], logoutOpen: false }),
+      logOut: () => {
+        googleLogout()
+        set({ user: null, currentEmail: null, balance: 0, transactions: [], logoutOpen: false })
+      },
 
       shiftPeriod: (delta) =>
         set((state) => {

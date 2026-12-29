@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useGoogleLogin } from '@react-oauth/google'
 import googleIcon from '../assets/icons/google.svg'
 import { useStore } from '../store/useStore'
 import styles from '../assets/styles/SignIn.module.css'
@@ -23,10 +24,38 @@ export default function SignIn({ onSwitch }: Props) {
     }
   }
 
+  const loginWithGoogle = useGoogleLogin({
+    onSuccess: async (tokenResponse) => {
+      try {
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: {
+            Authorization: `Bearer ${tokenResponse.access_token}`,
+          },
+        })
+        if (!res.ok) throw new Error()
+        const profile = await res.json()
+        if (!profile.email) throw new Error()
+        signInGoogle(profile.name || profile.email, profile.email)
+      } catch {
+        setError('Не вдалося отримати дані Google акаунта')
+      }
+    },
+    onError: () => {
+      setError('Не вдалося увійти через Google')
+    },
+  })
+
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <p className={styles.text}>Ви можете авторизуватися за допомогою акаунта Google</p>
-      <button type="button" className={styles.google} onClick={signInGoogle}>
+      <button
+        type="button"
+        className={styles.google}
+        onClick={() => {
+          setError('')
+          loginWithGoogle()
+        }}
+      >
         <img src={googleIcon} alt="" />
         Google
       </button>
